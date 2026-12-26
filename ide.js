@@ -10,6 +10,8 @@ const editorTabs = document.getElementById("editorTabs");
 const lineNumbers = document.getElementById("lineNumbers");
 const consoleOutput = document.getElementById("consoleOutput");
 const preview = document.getElementById("gamePreview");
+const nesCanvas = document.getElementById("nesScreen");
+const nesContext = nesCanvas.getContext("2d");
 const saveState = document.getElementById("saveState");
 const previewStatus = document.getElementById("previewStatus");
 const checkCount = document.getElementById("checkCount");
@@ -19,6 +21,10 @@ const filePath = document.getElementById("filePath");
 
 let activeFile = null;
 let saveTimer;
+let nesCore = null;
+let nesFrameHandle = 0;
+let nesPreviousTime = null;
+let nesFrameAccumulator = 0;
 
 const fileInfo = {
   "game.js": { language: "JavaScript", short: "JavaScript" },
@@ -80,8 +86,8 @@ function inspectWad(buffer) {
   const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
   if (magic !== "IWAD" && magic !== "PWAD") throw new Error("Файл не распознан как IWAD или PWAD");
 
-  const lumpCount = view.getInt32(4, false);
-  const directoryOffset = view.getInt32(8, false);
+  const lumpCount = view.getInt32(4, true);
+  const directoryOffset = view.getInt32(8, true);
   if (lumpCount < 0 || lumpCount > 1_000_000) throw new Error("Некорректное количество WAD-записей");
   if (directoryOffset < 12 || directoryOffset + lumpCount * 16 > buffer.byteLength) {
     throw new Error("Таблица WAD-записей выходит за границы файла");
@@ -90,8 +96,8 @@ function inspectWad(buffer) {
   const maps = [];
   for (let index = 0; index < lumpCount; index++) {
     const entry = directoryOffset + index * 16;
-    const offset = view.getInt32(entry, false);
-    const size = view.getInt32(entry + 4, false);
+    const offset = view.getInt32(entry, true);
+    const size = view.getInt32(entry + 4, true);
     if (offset < 0 || size < 0 || offset + size > buffer.byteLength) {
       throw new Error(`Некорректные границы WAD-записи №${index + 1}`);
     }
@@ -106,6 +112,86 @@ function inspectWad(buffer) {
   }
 
   return { kind: magic, lumpCount, maps };
+}
+
+function setPreviewStatus(message, state = "") {
+  previewStatus.className = `preview-status ${state}`.trim();
+  previewStatus.replaceChildren(document.createElement("i"), document.createTextNode(` ${message}`));
+}
+
+function stopNes() {
+  if (nesFrameHandle) cancelAnimationFrame(nesFrameHandle);
+  nesFrameHandle = 0;
+  nesCore = null;
+  nesPreviousTime = null;
+  nesFrameAccumulator = 0;
+  nesCanvas.hidden = true;
+  preview.hidden = false;
+  document.getElementById("screenResolution").textContent = "128 × 160";
+  document.getElementById("stageDescription").textContent = "Изолированное окно предпросмотра";
+  document.getElementById("stageControls").innerHTML = "← → движение <b>↑</b> прыжок";
+}
+
+function renderNesFrame(frameBuffer) {
+  const image = nesContext.createImageData(256, 240);
+  for (let index = 0; index < frameBuffer.length; index++) {
+    const pixel = frameBuffer[index];
+    const offset = index * 4;
+    image.data[offset] = (pixel >>> 16) & 0xff;
+    image.data[offset + 1] = (pixel >>> 8) & 0xff;
+    image.data[offset + 2] = pixel & 0xff;
+    image.data[offset + 3] = 0xff;
+  }
+  nesContext.putImageData(image, 0, 0);
+}
+
+function animateNes(timestamp) {
+  if (!nesCore) return;
+  if (nesPreviousTime === null) nesPreviousTime = timestamp;
+  nesFrameAccumulator += Math.min(timestamp - nesPreviousTime, 200);
+  nesPreviousTime = timestamp;
+  let frames = 0;
+  try {
+    while (nesFrameAccumulator >= 1000 / 60 && frames < 4) {
+      nesCore.frame();
+      nesFrameAccumulator -= 1000 / 60;
+      frames++;
+    }
+  } catch (error) {
+    stopNes();
+    setPreviewStatus("Ошибка эмуляции", "error");
+    appendConsole(`Ошибка NES: ${error.message}`, "error");
+    return;
+  }
+  nesFrameHandle = requestAnimationFrame(animateNes);
+}
+
+async function loadNesRom(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length < 16 || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) {
+    throw new Error("Файл не распознан как iNES ROM");
+  }
+  if (!window.jsnes?.NES || !window.jsnes?.Controller) {
+    throw new Error("Эмулятор NES не загружен");
+  }
+
+  const mapper = (bytes[6] >>> 4) | (bytes[7] & 0xf0);
+  const nextCore = new window.jsnes.NES({
+    emulateSound: false,
+    onFrame: renderNesFrame,
+  });
+  nextCore.loadROM(bytes);
+
+  stopNes();
+  nesCore = nextCore;
+  preview.hidden = true;
+  nesCanvas.hidden = false;
+  document.getElementById("screenResolution").textContent = "256 × 240";
+  document.getElementById("stageDescription").textContent = `Эмулятор NES · Mapper ${mapper}`;
+  document.getElementById("stageControls").textContent = "Стрелки — движение · X/Z — A/B · Enter — Start";
+  setPreviewStatus("NES запущен", "running");
+  appendConsole(`Загружен ${file.name}: Mapper ${mapper}, ${bytes.length.toLocaleString("ru-RU")} байт`, "success");
+  nesFrameHandle = requestAnimationFrame(animateNes);
 }
 
 function saveFiles() {
@@ -188,6 +274,7 @@ function createPreviewDocument() {
 }
 
 function runProject(clear = true) {
+  stopNes();
   files[activeFile] = editor.value;
   saveFiles();
   const result = validateProject();
@@ -201,13 +288,11 @@ function runProject(clear = true) {
   });
 
   if (result.error) {
-    previewStatus.className = "preview-status error";
-    previewStatus.innerHTML = "<i></i> Ошибка проверки";
+    setPreviewStatus("Ошибка проверки", "error");
     return;
   }
 
-  previewStatus.className = "preview-status running";
-  previewStatus.innerHTML = "<i></i> Игра запущена";
+  setPreviewStatus("Игра запущена", "running");
   preview.srcdoc = createPreviewDocument();
 }
 
@@ -248,7 +333,25 @@ editor.addEventListener("keydown", (event) => {
 });
 
 document.getElementById("runButton").addEventListener("click", () => runProject());
-document.getElementById("restartButton").addEventListener("click", () => runProject());
+document.getElementById("restartButton").addEventListener("click", () => {
+  if (nesCore) nesCore.reloadROM();
+  else runProject();
+});
+document.getElementById("openRomButton").addEventListener("click", () => {
+  document.getElementById("nesRomFile").click();
+});
+document.getElementById("nesRomFile").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    await loadNesRom(file);
+  } catch (error) {
+    setPreviewStatus("Ошибка загрузки ROM", "error");
+    appendConsole(`ROM не загружен: ${error.message}`, "error");
+  } finally {
+    event.target.value = "";
+  }
+});
 document.getElementById("saveButton").addEventListener("click", saveFiles);
 document.getElementById("clearConsole").addEventListener("click", () => consoleOutput.replaceChildren());
 document.getElementById("checksTab").addEventListener("click", () => {
@@ -271,17 +374,41 @@ document.getElementById("wadFile").addEventListener("change", async (event) => {
     event.target.value = "";
   }
 });
+const nesKeys = {
+  ArrowUp: "BUTTON_UP",
+  ArrowDown: "BUTTON_DOWN",
+  ArrowLeft: "BUTTON_LEFT",
+  ArrowRight: "BUTTON_RIGHT",
+  x: "BUTTON_A",
+  X: "BUTTON_A",
+  z: "BUTTON_B",
+  Z: "BUTTON_B",
+  Enter: "BUTTON_START",
+  Shift: "BUTTON_SELECT",
+};
+document.addEventListener("keydown", (event) => {
+  if (!nesCore || !nesKeys[event.key]) return;
+  event.preventDefault();
+  nesCore.buttonDown(1, window.jsnes.Controller[nesKeys[event.key]]);
+});
+document.addEventListener("keyup", (event) => {
+  if (!nesCore || !nesKeys[event.key]) return;
+  event.preventDefault();
+  nesCore.buttonUp(1, window.jsnes.Controller[nesKeys[event.key]]);
+});
+window.addEventListener("blur", () => {
+  if (!nesCore) return;
+  Object.values(nesKeys).forEach((name) => nesCore.buttonUp(1, window.jsnes.Controller[name]));
+});
 window.addEventListener("message", (event) => {
   if (event.source !== preview.contentWindow || event.data?.source !== "retro-lab") return;
   appendConsole(event.data.message, event.data.type === "error" ? "error" : "");
   if (event.data.type === "error") {
-    previewStatus.className = "preview-status error";
-    previewStatus.innerHTML = "<i></i> Ошибка выполнения";
+    setPreviewStatus("Ошибка выполнения", "error");
   }
 });
 
 loadFiles().catch((error) => {
-  previewStatus.className = "preview-status error";
-  previewStatus.innerHTML = "<i></i> Не удалось загрузить проект";
+  setPreviewStatus("Не удалось загрузить проект", "error");
   appendConsole(error.message, "error");
 });

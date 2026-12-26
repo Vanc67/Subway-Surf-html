@@ -1,0 +1,4 @@
+doom-nes/output/
+doom-nes/__pycache__/
+__pycache__/
+*.py[cod]

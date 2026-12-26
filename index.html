@@ -36,10 +36,11 @@
       <div class="sidebar-spacer"></div>
       <section class="library-card">
         <span class="library-icon">▣</span>
-        <div class="library-copy"><strong>DOOM WAD</strong><p>Выбери свой файл локально — он не отправляется на сервер.</p>
+        <div class="library-copy"><strong>DOOM → NES</strong><p>Выбери WAD локально, собери NES ROM и запусти его в эмуляторе.</p>
           <label class="wad-button" for="wadFile">Открыть DOOM1.WAD</label>
           <input id="wadFile" type="file" accept=".wad,application/x-doom">
           <span class="wad-status" id="wadStatus" role="status">WAD ещё не загружен</span>
+          <a class="wad-guide" href="doom-nes/README.md">Инструкция по сборке ROM</a>
         </div>
       </section>
       <div class="sidebar-footer"><span class="avatar">RL</span><span>Локальная мастерская<small>Файлы остаются в браузере</small></span><span class="more">···</span></div>
@@ -61,11 +62,11 @@
     </section>
 
     <section class="preview-panel" aria-label="Предпросмотр игры">
-      <div class="preview-heading"><div><span class="eyebrow">ИГРОВАЯ ЛАБОРАТОРИЯ</span><h2>Предпросмотр</h2></div><div class="preview-actions"><span class="preview-status" id="previewStatus"><i></i> Ожидает запуска</span><button class="icon-button" id="restartButton" type="button" title="Перезапустить игру" aria-label="Перезапустить игру">↻</button></div></div>
+      <div class="preview-heading"><div><span class="eyebrow">ИГРОВАЯ ЛАБОРАТОРИЯ</span><h2>Предпросмотр</h2></div><div class="preview-actions"><span class="preview-status" id="previewStatus"><i></i> Ожидает запуска</span><button class="button button-quiet rom-button" id="openRomButton" type="button">Открыть .nes</button><input id="nesRomFile" type="file" accept=".nes,application/octet-stream"><button class="icon-button" id="restartButton" type="button" title="Перезапустить игру" aria-label="Перезапустить игру">↻</button></div></div>
       <div class="stage">
-        <div class="stage-topline"><span>ПРОЕКТ · ЛОКАЛЬНЫЙ ЗАПУСК</span><span>128 × 160</span></div>
-        <div class="game-frame-wrap"><iframe id="gamePreview" title="Запущенная игра" sandbox="allow-scripts"></iframe></div>
-        <div class="stage-caption"><span class="pixel-indicator"></span> Изолированное окно предпросмотра <span class="stage-controls">← → движение <b>↑</b> прыжок</span></div>
+        <div class="stage-topline"><span>ПРОЕКТ · ЛОКАЛЬНЫЙ ЗАПУСК</span><span id="screenResolution">128 × 160</span></div>
+        <div class="game-frame-wrap"><iframe id="gamePreview" title="Запущенная игра" sandbox="allow-scripts"></iframe><canvas id="nesScreen" width="256" height="240" aria-label="Экран NES" hidden></canvas></div>
+        <div class="stage-caption"><span class="pixel-indicator"></span><span id="stageDescription">Изолированное окно предпросмотра</span><span class="stage-controls" id="stageControls">← → движение <b>↑</b> прыжок</span></div>
       </div>
       <div class="console-panel">
         <div class="console-heading"><div class="console-tabs"><button class="console-tab active" type="button">Консоль</button><button class="console-tab" id="checksTab" type="button">Проверки <span class="check-count" id="checkCount">0</span></button></div><button class="clear-console" id="clearConsole" type="button">Очистить</button></div>
@@ -73,6 +74,7 @@
       </div>
     </section>
   </main>
+  <script src="vendor/jsnes.min.js"></script>
   <script src="ide.js"></script>
 </body>
 </html>

@@ -5,8 +5,9 @@ the E1M1 shareware episode into two NES rail-shooter ROMs, targeting MMC3 and
 MMC5 mappers. This is a playable, reduced port slice, not the complete DOS
 DOOM campaign or a free-roaming first-person engine.
 
-The original WAD is not included. Build locally from a WAD you are entitled to
-use:
+The port sources do not vendor a WAD copy. The builder reads a local WAD path;
+use the repository's `DOOM1.WAD` if it is present in your checkout, or another
+WAD you are entitled to use:
 
 ```sh
 python3 -m venv .venv

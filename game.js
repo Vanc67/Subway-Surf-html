@@ -2,15 +2,15 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const playerImg = new Image();
-playerImg.src = "img/player.png";
+playerImg.src = "player.png";
 const coinImg = new Image();
-coinImg.src = "img/coin.png";
+coinImg.src = "coin.png";
 const barrierImg = new Image();
-barrierImg.src = "img/barrier.png";
+barrierImg.src = "barrier.png";
 
-const coinSound = new Audio("audio/coin.wav");
-const hitSound = new Audio("audio/hit.wav");
-const music = new Audio("audio/music.wav");
+const coinSound = new Audio("coin.wav");
+const hitSound = new Audio("hit.wav");
+const music = new Audio("music.wav");
 music.loop = true;
 
 let gameStarted = false;

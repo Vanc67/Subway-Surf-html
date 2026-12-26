@@ -1,12 +1,78 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <title>Subway Surf HTML</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <link rel="icon" href="data:,">
+  <title>Retro Lab — игровая мастерская</title>
+  <link rel="stylesheet" href="ide.css">
 </head>
 <body>
-  <canvas id="gameCanvas" width="128" height="160"></canvas>
-  <script src="game.js"></script>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Retro Lab, главная">
+      <span class="brand-mark">R</span>
+      <span>RETRO<span class="brand-light">LAB</span><small>GAME WORKSHOP</small></span>
+    </a>
+    <div class="project-name"><span class="live-dot"></span> Subway Runner <span class="branch">main</span></div>
+    <div class="top-actions">
+      <span class="save-state" id="saveState">Все изменения сохранены</span>
+      <button class="button button-quiet" id="saveButton" type="button">Сохранить</button>
+      <button class="button button-run" id="runButton" type="button"><span>▶</span> Запустить</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="side-heading">РАБОЧАЯ СРЕДА <button class="icon-button" type="button" aria-label="Дополнительные действия">···</button></div>
+      <button class="project-row active" type="button"><span class="project-icon">▦</span> Мои проекты <span class="row-count">1</span></button>
+      <div class="tree-title">ПРОЕКТ</div>
+      <div class="tree-project"><span class="folder-icon">▾</span> subway-runner</div>
+      <nav class="file-list" id="fileList" aria-label="Файлы проекта">
+        <button class="file-item active" data-file="game.js" type="button"><span class="file-icon js-icon">JS</span> game.js</button>
+        <button class="file-item" data-file="style.css" type="button"><span class="file-icon css-icon">#</span> style.css</button>
+        <button class="file-item" data-file="game.html" type="button"><span class="file-icon html-icon">&lt;&gt;</span> game.html</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <section class="library-card">
+        <span class="library-icon">▣</span>
+        <div class="library-copy"><strong>DOOM WAD</strong><p>Выбери свой файл локально — он не отправляется на сервер.</p>
+          <label class="wad-button" for="wadFile">Открыть DOOM1.WAD</label>
+          <input id="wadFile" type="file" accept=".wad,application/x-doom">
+          <span class="wad-status" id="wadStatus" role="status">WAD ещё не загружен</span>
+        </div>
+      </section>
+      <div class="sidebar-footer"><span class="avatar">RL</span><span>Локальная мастерская<small>Файлы остаются в браузере</small></span><span class="more">···</span></div>
+    </aside>
+
+    <section class="editor-panel" aria-label="Редактор кода">
+      <div class="panel-heading"><div><span class="eyebrow">РЕДАКТОР</span><h1>Код проекта</h1></div><span class="language-tag" id="languageTag">JavaScript</span></div>
+      <div class="editor-tabs" id="editorTabs">
+        <button class="editor-tab active" data-file="game.js" type="button"><span class="file-icon js-icon">JS</span> game.js <span class="tab-close">×</span></button>
+        <button class="editor-tab" data-file="style.css" type="button"><span class="file-icon css-icon">#</span> style.css</button>
+        <button class="editor-tab" data-file="game.html" type="button"><span class="file-icon html-icon">&lt;&gt;</span> game.html</button>
+      </div>
+      <div class="editor-tools"><span id="filePath">subway-runner / game.js</span><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> запустить</span></div>
+      <div class="code-wrap">
+        <div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div>
+        <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Редактор файла" wrap="off"></textarea>
+      </div>
+      <div class="editor-footer"><span id="cursorPosition">Строка 1, столбец 1</span><span id="fileLanguage">JavaScript</span><span>UTF-8</span><span>Spaces: 2</span></div>
+    </section>
+
+    <section class="preview-panel" aria-label="Предпросмотр игры">
+      <div class="preview-heading"><div><span class="eyebrow">ИГРОВАЯ ЛАБОРАТОРИЯ</span><h2>Предпросмотр</h2></div><div class="preview-actions"><span class="preview-status" id="previewStatus"><i></i> Ожидает запуска</span><button class="icon-button" id="restartButton" type="button" title="Перезапустить игру" aria-label="Перезапустить игру">↻</button></div></div>
+      <div class="stage">
+        <div class="stage-topline"><span>ПРОЕКТ · ЛОКАЛЬНЫЙ ЗАПУСК</span><span>128 × 160</span></div>
+        <div class="game-frame-wrap"><iframe id="gamePreview" title="Запущенная игра" sandbox="allow-scripts"></iframe></div>
+        <div class="stage-caption"><span class="pixel-indicator"></span> Изолированное окно предпросмотра <span class="stage-controls">← → движение <b>↑</b> прыжок</span></div>
+      </div>
+      <div class="console-panel">
+        <div class="console-heading"><div class="console-tabs"><button class="console-tab active" type="button">Консоль</button><button class="console-tab" id="checksTab" type="button">Проверки <span class="check-count" id="checkCount">0</span></button></div><button class="clear-console" id="clearConsole" type="button">Очистить</button></div>
+        <div class="console-output" id="consoleOutput" role="log" aria-live="polite"><div class="console-row muted"><span class="console-sign">›</span><span>Нажмите «Запустить», чтобы собрать и запустить проект.</span></div></div>
+      </div>
+    </section>
+  </main>
+  <script src="ide.js"></script>
 </body>
 </html>
